@@ -1,0 +1,447 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "Automated Auditor API",
+        "description": "Backend API for Financial Audit Agent (PPTX/PDF vs XLSX). Designed for Figma Make integration.",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "https://api.yourdomain.com",
+            "description": "Production Server"
+        }
+    ],
+    "paths": {
+        "/audits": {
+            "post": {
+                "summary": "Create a new audit",
+                "description": "Initializes an audit by accepting file URLs and instructions.",
+                "operationId": "createAudit",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "user_file_url": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "Signed URL of the Deck (PPTX or PDF)"
+                                    },
+                                    "source_file_url": {
+                                        "type": "string",
+                                        "format": "uri",
+                                        "description": "Signed URL of the Model (XLSX or CSV)"
+                                    },
+                                    "instructions": {
+                                        "type": "string",
+                                        "description": "Optional specific audit instructions (e.g. 'Ignore Slide 4')"
+                                    }
+                                },
+                                "required": [
+                                    "user_file_url",
+                                    "source_file_url"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Audit created successfully",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "audit_id": {
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "type": "string",
+                                            "example": "processing"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audits/{audit_id}/status": {
+            "get": {
+                "summary": "Check audit status",
+                "description": "Poll this endpoint to check if extraction and analysis are complete.",
+                "operationId": "getAuditStatus",
+                "parameters": [
+                    {
+                        "name": "audit_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Current status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "audit_id": {
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "queued",
+                                                "extracting",
+                                                "analyzing",
+                                                "completed",
+                                                "failed"
+                                            ]
+                                        },
+                                        "progress_pct": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audits/{audit_id}/issues": {
+            "get": {
+                "summary": "List all issues",
+                "description": "Returns a summary and a list of issues for the left-hand panel UI.",
+                "operationId": "listIssues",
+                "parameters": [
+                    {
+                        "name": "audit_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of issues and stats",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuditResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audits/{audit_id}/issues/{issue_id}": {
+            "get": {
+                "summary": "Get issue details",
+                "description": "Returns full details for a specific issue including reasoning and activity log.",
+                "operationId": "getIssueDetail",
+                "parameters": [
+                    {
+                        "name": "audit_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "issue_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Issue details",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IssueDetail"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/audits/{audit_id}/issues/{issue_id}/resolve": {
+            "patch": {
+                "summary": "Resolve issue",
+                "description": "Mark an issue as resolved by the user.",
+                "operationId": "resolveIssue",
+                "parameters": [
+                    {
+                        "name": "audit_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "issue_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "resolved_by": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Issue marked resolved"
+                    }
+                }
+            }
+        },
+        "/audits/{audit_id}/issues/{issue_id}/ignore": {
+            "patch": {
+                "summary": "Ignore issue",
+                "description": "Mark an issue as ignored (hidden from default view).",
+                "operationId": "ignoreIssue",
+                "parameters": [
+                    {
+                        "name": "audit_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "issue_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Issue ignored"
+                    }
+                }
+            }
+        },
+        "/audits/{audit_id}/rerun": {
+            "post": {
+                "summary": "Rerun audit",
+                "description": "Triggers a re-analysis, optionally with updated file URLs.",
+                "operationId": "rerunAudit",
+                "parameters": [
+                    {
+                        "name": "audit_id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "user_file_url": {
+                                        "type": "string"
+                                    },
+                                    "source_file_url": {
+                                        "type": "string"
+                                    },
+                                    "instructions": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Rerun started",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "example": "processing"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AuditResponse": {
+                "type": "object",
+                "properties": {
+                    "audit_id": {
+                        "type": "string"
+                    },
+                    "summary": {
+                        "type": "object",
+                        "properties": {
+                            "total_issues": {
+                                "type": "integer"
+                            },
+                            "critical": {
+                                "type": "integer"
+                            },
+                            "warning": {
+                                "type": "integer"
+                            },
+                            "success": {
+                                "type": "integer"
+                            },
+                            "resolved": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    "slides": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "slide_number": {
+                                    "type": "integer"
+                                },
+                                "issue_count": {
+                                    "type": "integer"
+                                }
+                            }
+                        }
+                    },
+                    "issues": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/IssueListItem"
+                        }
+                    }
+                }
+            },
+            "IssueListItem": {
+                "type": "object",
+                "properties": {
+                    "issue_id": {
+                        "type": "string"
+                    },
+                    "slide_number": {
+                        "type": "integer"
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": [
+                            "CRITICAL",
+                            "WARNING",
+                            "SUCCESS",
+                            "RESOLVED"
+                        ]
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "hover_summary": {
+                        "type": "string"
+                    }
+                }
+            },
+            "IssueDetail": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/IssueListItem"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "user_file_value": {
+                                "type": "string"
+                            },
+                            "source_file_value": {
+                                "type": "string"
+                            },
+                            "mismatch_pct": {
+                                "type": "number"
+                            },
+                            "reason": {
+                                "type": "string"
+                            },
+                            "source_details": {
+                                "type": "object",
+                                "properties": {
+                                    "file": {
+                                        "type": "string"
+                                    },
+                                    "sheet": {
+                                        "type": "string"
+                                    },
+                                    "cell": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "activity_log": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "timestamp": {
+                                            "type": "string",
+                                            "format": "date-time"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}
